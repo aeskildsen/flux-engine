@@ -33,7 +33,7 @@ repository:
   vulnerability_alerts_enabled: true
   automated_security_fixes_enabled: true
   default_workflow_permissions: read
-  can_approve_pull_request_reviews: false
+  can_approve_pull_request_reviews: true
   secret_scanning: enabled
   secret_scanning_push_protection: enabled
   secret_scanning_non_provider_patterns: enabled
@@ -221,7 +221,7 @@ swatches:
     alteration: first-fit
 
   - path: CODE_OF_CONDUCT.md
-    alteration: never
+    alteration: first-fit
 
   - path: CONTRIBUTING.md
     alteration: first-fit

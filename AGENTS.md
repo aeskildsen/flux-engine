@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents in this repository. `README.md` is the reference for the layout, the build, the tests and the release. Read it first. `docs/add-a-ugen.md` shows how a UGen gets into the engine and into Flux.
+Guidance for coding agents in this repository. `DEVELOPING.md` is the reference for the layout, the build, the tests and the release. Read it first. `docs/add-a-ugen.md` shows how a UGen gets into the engine and into Flux.
 
 ## Environment
 

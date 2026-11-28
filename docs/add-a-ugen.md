@@ -63,7 +63,7 @@ If two entries name the same source file (for example the shared `stmlib` files)
 
 ## 7. The build
 
-Run the build scripts in the toolchain image with `scripts/in-image.sh` (see the README).
+Run the build scripts in the toolchain image with `scripts/in-image.sh` (see `DEVELOPING.md`).
 
 - `scripts/build-native.sh` builds the native server. Use it for fast tests.
 - `scripts/build-web.sh` builds the wasm engine. Flux uses this engine.
@@ -74,7 +74,7 @@ Run the build scripts in the toolchain image with `scripts/in-image.sh` (see the
 - The package holds the web engine (`dist/`) and the class files (`classes/`).
 - `BUILDINFO` gives the kind of build, the version and the source commits.
 - `NOTICE.md` gives the licence of each third-party UGen. `MiPlaits` is GPL-3.0-or-later; the Plaits and stmlib code is MIT.
-- Do not make a release package on your machine. A release comes from CI (see "Release" in the README).
+- Do not make a release package on your machine. A release comes from CI (see "Release" in `DEVELOPING.md`).
 
 ## 9. Flux: `synthdefs/plaits.scd`
 
@@ -101,7 +101,7 @@ Run the build scripts in the toolchain image with `scripts/in-image.sh` (see the
 4. If the constructor uses the heap, write an `RTAlloc` patch. If the code keeps `inTable` in `ft`, write a plural-guest patch. Name the patches in the entry.
 5. Run the tests of `prepare.py`, then `scripts/build-native.sh`, then the web build and the web tests.
 6. Write a web spec that checks the UGen's sound, as `plaits.spec.mjs` does.
-7. Increase the version in `engine-version.env` and open a pull request. After the merge, release (see the README).
+7. Increase the version in `engine-version.env` and open a pull request. The merge releases the new version (see "Release" in `DEVELOPING.md`).
 8. In Flux, bump the engine and add a SynthDef that uses the UGen.
 
 ## isospin UGens
@@ -112,4 +112,4 @@ A new or changed isospin UGen needs no change to the manifest, the hook or the b
 2. The daily `track.yml` workflow (or `scripts/track.py isospin --body <file>`) changes the version and SHA-256 of the `[isospin]` entry in `ugens.toml` and opens a pull request. A new SuperSonic release on the same day goes into the same pull request.
 3. Merge it and release the engine. The battery tests the new UGen with no change.
 
-To work on an isospin UGen before a release, set `ISOSPIN_DIR` to an isospin working copy (see "Change a UGen locally" in the README).
+To work on an isospin UGen before a release, set `ISOSPIN_DIR` to an isospin working copy (see "Change a UGen locally" in `DEVELOPING.md`).
