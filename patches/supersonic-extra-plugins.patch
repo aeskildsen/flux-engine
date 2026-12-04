@@ -1,8 +1,8 @@
 diff --git i/dsp/scsynth/CMakeLists.txt w/dsp/scsynth/CMakeLists.txt
-index 563a0a038..9d759dd7a 100644
+index cbddde65a..0e864b49f 100644
 --- i/dsp/scsynth/CMakeLists.txt
 +++ w/dsp/scsynth/CMakeLists.txt
-@@ -85,6 +85,34 @@ set(SCSYNTH_PLUGIN_SOURCES
+@@ -84,6 +84,34 @@ set(SCSYNTH_PLUGIN_SOURCES
      synth/plugins/sc3-plugins/DistortionUGens.cpp
      synth/plugins/sc3-plugins/MdaUGens.cpp)
  
@@ -38,10 +38,10 @@ index 563a0a038..9d759dd7a 100644
      scsynth_dsp.cpp
      scsynth_options.cpp
 diff --git i/dsp/scsynth/synth/server/SC_Lib_Cintf.cpp w/dsp/scsynth/synth/server/SC_Lib_Cintf.cpp
-index 50102e16a..eae775080 100644
+index 4a387d4bf..d47576f51 100644
 --- i/dsp/scsynth/synth/server/SC_Lib_Cintf.cpp
 +++ w/dsp/scsynth/synth/server/SC_Lib_Cintf.cpp
-@@ -27,6 +27,10 @@
+@@ -26,6 +26,10 @@
  #include "SC_WorldOptions.h"
  #include "SC_InterfaceTable.h"
  #include <stdexcept>
@@ -52,12 +52,12 @@ index 50102e16a..eae775080 100644
  
  // TAU NOTE: Dynamic plugin loading code has been removed.
  // SuperSonic compiles with -DSTATIC_PLUGINS — all UGen plugins are statically
-@@ -176,5 +180,8 @@ void initialize_library(World* inWorld) {
-     DemoUGens_Load(table);
-     LinkUGen_Load(table);
-     SPLimiterUGen_Load(table);
+@@ -100,5 +104,8 @@ void initializeLibrary(World* inWorld) {
+ 
+ #ifdef STATIC_PLUGINS
+     loadStaticPlugins(&hw->mInterfaceTable);
 +#    ifdef SC_EXTRA_PLUGINS_HEADER
-+    SC_ExtraPlugins_Load(table);
++    SC_ExtraPlugins_Load(&hw->mInterfaceTable);
 +#    endif
  #endif // STATIC_PLUGINS
  }
