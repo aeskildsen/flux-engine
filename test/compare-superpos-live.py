@@ -19,6 +19,7 @@ Both files must be finite, loud enough, and have equal channels (pan 0).
 Usage: compare-superpos-live.py <sp_live_open.wav> <sp_live_frozen.wav>
 Exit status 0 when all checks pass.
 """
+
 import sys
 
 import numpy as np
@@ -40,16 +41,18 @@ failures = []
 
 def band_energy(a, start, end):
     """The energy in each band of BANDS, with a Hann window, in dB."""
-    x = a[int(start * RATE):int(end * RATE)]
+    x = a[int(start * RATE) : int(end * RATE)]
     power = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
     freqs = np.fft.rfftfreq(len(x), 1 / RATE)
-    return {f: 10 * np.log10(power[(freqs >= lo) & (freqs <= hi)].sum() + 1e-30)
-            for f, (lo, hi) in BANDS.items()}
+    return {
+        f: 10 * np.log10(power[(freqs >= lo) & (freqs <= hi)].sum() + 1e-30)
+        for f, (lo, hi) in BANDS.items()
+    }
 
 
 def rms_db(a, start, end):
-    x = a[int(start * RATE):int(end * RATE)]
-    return 10 * np.log10((x ** 2).mean() + 1e-30)
+    x = a[int(start * RATE) : int(end * RATE)]
+    return 10 * np.log10((x**2).mean() + 1e-30)
 
 
 for name, path in (("open", sys.argv[1]), ("frozen", sys.argv[2])):
@@ -62,14 +65,20 @@ for name, path in (("open", sys.argv[1]), ("frozen", sys.argv[2])):
     same = float(np.abs(a[:, 0] - a[:, 1]).max())
     print(f"{name}: peak {peak:.3f}, finite {finite}, left - right {same:.2e}")
     if not finite or peak < MIN_PEAK or same != 0.0:
-        failures.append(f"{name}: peak {peak:.3f} (at least {MIN_PEAK}), finite {finite}, left - right {same:.2e}")
+        failures.append(
+            f"{name}: peak {peak:.3f} (at least {MIN_PEAK}), finite {finite}, left - right {same:.2e}"
+        )
     for (start, end), expected in zip(WINDOWS, EXPECTED[name]):
         energy = band_energy(a[:, 0], start, end)
         other = 880 if expected == 440 else 440
         ratio = energy[expected] - energy[other]
-        print(f"{name}: {start}-{end} s: the {expected} Hz band is {ratio:.1f} dB above the {other} Hz band")
+        print(
+            f"{name}: {start}-{end} s: the {expected} Hz band is {ratio:.1f} dB above the {other} Hz band"
+        )
         if ratio < MIN_BAND_RATIO_DB:
-            failures.append(f"{name}: {start}-{end} s: {expected} Hz band only {ratio:.1f} dB above {other} Hz")
+            failures.append(
+                f"{name}: {start}-{end} s: {expected} Hz band only {ratio:.1f} dB above {other} Hz"
+            )
     if name == "frozen":
         change = rms_db(a[:, 0], *WINDOWS[1]) - rms_db(a[:, 0], *WINDOWS[0])
         print(f"frozen: level change from the first to the second window {change:+.2f} dB")

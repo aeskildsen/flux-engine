@@ -8,6 +8,7 @@ Exits with an error if the server answers /fail, or does not answer /done for
 
 Usage: native-superpos-headless.py <SuperSonic> <sp.scsyndef> <out.wav>
 """
+
 import os
 import secrets
 import socket
@@ -23,16 +24,25 @@ BUFFER_FRAMES = 30000
 PARTIALS = [1, 0.5, 0.8, 0.25, 0.6, 0.1, 0.45, 0.3, 0.05, 0.35, 0.2, 0.15]
 
 
-def pad(b): return b + b"\0" * (4 - len(b) % 4)
+def pad(b):
+    return b + b"\0" * (4 - len(b) % 4)
 
 
 def msg(addr, *args):
     tags, data = ",", b""
     for a in args:
-        if isinstance(a, int): tags += "i"; data += struct.pack(">i", a)
-        elif isinstance(a, float): tags += "f"; data += struct.pack(">f", a)
-        elif isinstance(a, bytes): tags += "b"; data += struct.pack(">i", len(a)) + a + b"\0" * (-len(a) % 4)
-        else: tags += "s"; data += pad(a.encode())
+        if isinstance(a, int):
+            tags += "i"
+            data += struct.pack(">i", a)
+        elif isinstance(a, float):
+            tags += "f"
+            data += struct.pack(">f", a)
+        elif isinstance(a, bytes):
+            tags += "b"
+            data += struct.pack(">i", len(a)) + a + b"\0" * (-len(a) % 4)
+        else:
+            tags += "s"
+            data += pad(a.encode())
     return pad(addr.encode()) + pad(tags.encode()) + data
 
 
@@ -43,8 +53,12 @@ exe, sd, out = sys.argv[1:4]
 tmp = tempfile.TemporaryDirectory()
 path = os.path.join(tmp.name, "supersonic.sock")
 secret = secrets.token_bytes(32)
-p = subprocess.Popen([exe, "--headless", "-u", "0", "--uds", path],
-                     stdin=subprocess.PIPE, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
+p = subprocess.Popen(
+    [exe, "--headless", "-u", "0", "--uds", path],
+    stdin=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+)
 p.stdin.write(secret.hex().encode() + b"\n")
 p.stdin.close()
 
@@ -72,15 +86,18 @@ def send(m):
     try:
         while True:
             r = s.recv(65536)
-            if not r: break
+            if not r:
+                break
             received += r
             while len(received) >= 4:
                 n = struct.unpack(">i", received[:4])[0]
-                if len(received) < 4 + n: break
-                packet, received = received[4:4 + n], received[4 + n:]
+                if len(received) < 4 + n:
+                    break
+                packet, received = received[4 : 4 + n], received[4 + n :]
                 replies.append(packet)
                 print("reply:", packet[:60])
-    except TimeoutError: pass
+    except TimeoutError:
+        pass
 
 
 send(msg("/clockwork/auth", secret))

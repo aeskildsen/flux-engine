@@ -25,6 +25,7 @@ pass.
 
 Usage: compare-superpos.py <folder>
 """
+
 import math
 import os
 import sys
@@ -58,27 +59,37 @@ folder = sys.argv[1]
 def load(name):
     a, rate = read_wav(os.path.join(folder, name + ".wav"))
     peak = float(np.abs(a).max()) if len(a) else 0.0
-    print(f"{name}: {len(a)} frames, {a.shape[1]} channels, {rate} Hz, peak {peak:.4f}, "
-          f"first non-zero frame {first_nonzero(a)}")
+    print(
+        f"{name}: {len(a)} frames, {a.shape[1]} channels, {rate} Hz, peak {peak:.4f}, "
+        f"first non-zero frame {first_nonzero(a)}"
+    )
     if a.shape[1] != CHANNELS:
         failures.append(f"{name}: {a.shape[1]} channels, expected {CHANNELS}")
     if rate != RATE:
         failures.append(f"{name}: sample rate {rate}, expected {RATE}")
     if len(a) < RENDER_FRAMES:
-        failures.append(f"{name}: {len(a)} frames, expected {RENDER_FRAMES} (did scsynth stop early?)")
+        failures.append(
+            f"{name}: {len(a)} frames, expected {RENDER_FRAMES} (did scsynth stop early?)"
+        )
     return a, peak
 
 
 def largest_difference(name, a, b, n):
     diff = np.abs(a[:n] - b[:n]).max(axis=1)
     worst = float(diff.max()) if n else float("inf")
-    print(f"{name}: largest sample difference over {n} frames, both channels: {worst:.2e} "
-          f"(at frame {int(diff.argmax()) if n else -1})")
+    print(
+        f"{name}: largest sample difference over {n} frames, both channels: {worst:.2e} "
+        f"(at frame {int(diff.argmax()) if n else -1})"
+    )
     return worst
 
 
 # 1. IsoSuperPos against GrainBuf, bit for bit.
-for sp_name, ref_name in (("sp", "sp_grainbuf"), ("sp_03", "sp_grainbuf_03"), ("sp_o3", "sp_grainbuf_o3")):
+for sp_name, ref_name in (
+    ("sp", "sp_grainbuf"),
+    ("sp_03", "sp_grainbuf_03"),
+    ("sp_o3", "sp_grainbuf_o3"),
+):
     sp, sp_peak = load(sp_name)
     ref, ref_peak = load(ref_name)
     if sp_peak < EXPECTED_MIN_PEAK:
@@ -98,10 +109,14 @@ else:
     n = min(len(live) - nz_live, PLAY_FRAMES - nz_sp)
     if n < RATE:
         failures.append(f"SuperSonic against scsynth: only {n} frames to compare")
-    worst = largest_difference("SuperSonic against scsynth (IsoSuperPos)", live[nz_live:], sp[nz_sp:], n)
+    worst = largest_difference(
+        "SuperSonic against scsynth (IsoSuperPos)", live[nz_live:], sp[nz_sp:], n
+    )
     if not worst <= SUPERSONIC_MAX_DIFF:
-        failures.append(f"SuperSonic against scsynth: largest difference {worst:.2e}, "
-                        f"limit {SUPERSONIC_MAX_DIFF:.2e}")
+        failures.append(
+            f"SuperSonic against scsynth: largest difference {worst:.2e}, "
+            f"limit {SUPERSONIC_MAX_DIFF:.2e}"
+        )
 
 # 3. The SynthDef with one output.
 _, v1_peak = load("sp_v1")
@@ -110,7 +125,9 @@ if v1_peak != 0.0:
 with open(os.path.join(folder, "render.log"), errors="replace") as f:
     log = f.read()
 if "IsoSuperPos: the SynthDef has an IsoSuperPos or IsoSuperPosLive UGen with 1 outputs" not in log:
-    failures.append("sp_v1: render.log has no message from IsoSuperPos about the outputs (did the SynthDef load?)")
+    failures.append(
+        "sp_v1: render.log has no message from IsoSuperPos about the outputs (did the SynthDef load?)"
+    )
 else:
     print("sp_v1: IsoSuperPos refused the SynthDef with one output (message in render.log)")
 
@@ -130,9 +147,13 @@ if not other > 0.01:
 # 5. maxGrains.
 _, pool1 = load("sp_pool1")
 _, pool64 = load("sp_pool64")
-print(f"maxGrains: peak {pool1:.4f} with 1 grain (limit {ONE_GRAIN_PEAK:.4f}), {pool64:.4f} with 64")
+print(
+    f"maxGrains: peak {pool1:.4f} with 1 grain (limit {ONE_GRAIN_PEAK:.4f}), {pool64:.4f} with 64"
+)
 if not (0.1 < pool1 <= ONE_GRAIN_PEAK * 1.0001):
-    failures.append(f"sp_pool1: peak {pool1:.4f}, expected above 0.1 and at most {ONE_GRAIN_PEAK:.4f}")
+    failures.append(
+        f"sp_pool1: peak {pool1:.4f}, expected above 0.1 and at most {ONE_GRAIN_PEAK:.4f}"
+    )
 if not pool64 > 2 * pool1:
     failures.append(f"sp_pool64: peak {pool64:.4f}, expected more than twice the peak with 1 grain")
 

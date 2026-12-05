@@ -4,6 +4,7 @@ network and no git.
 
 Run: python3 -m unittest discover -s test -p 'test_*.py'
 """
+
 import importlib.util
 import sys
 import textwrap
@@ -12,7 +13,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location(
-    "track", Path(__file__).resolve().parent.parent / "scripts" / "track.py")
+    "track", Path(__file__).resolve().parent.parent / "scripts" / "track.py"
+)
 track = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(track)
 
@@ -57,9 +59,7 @@ class NewestTag(unittest.TestCase):
 
 class LsRemote(unittest.TestCase):
     def test_tags_from_ls_remote_output(self):
-        out = ("abc\trefs/tags/v0.91.0\n"
-               "def\trefs/tags/v0.91.0^{}\n"
-               "123\trefs/tags/v0.92.0\n")
+        out = "abc\trefs/tags/v0.91.0\ndef\trefs/tags/v0.91.0^{}\n123\trefs/tags/v0.92.0\n"
         self.assertEqual(track.tags_from_ls_remote(out), ["v0.91.0", "v0.92.0"])
 
 
@@ -85,20 +85,22 @@ class EngineVersion(unittest.TestCase):
 class IsospinPin(unittest.TestCase):
     def test_changes_only_the_isospin_entry(self):
         text = track.set_isospin_pin(UGENS, "0.3.0", NEW_SHA)
-        expected = (UGENS.replace('version = "0.2.0"', 'version = "0.3.0"')
-                    .replace("05ebad33e380fa9aab6262cb52f0427a7d3184344b82b24f1b3d681b59b70075", NEW_SHA))
+        expected = UGENS.replace('version = "0.2.0"', 'version = "0.3.0"').replace(
+            "05ebad33e380fa9aab6262cb52f0427a7d3184344b82b24f1b3d681b59b70075", NEW_SHA
+        )
         self.assertEqual(text, expected)
         # The version of the [[sources]] entry stays.
         self.assertIn('version = "1.0.0"', text)
 
     def test_the_result_is_valid_toml_with_the_new_pin(self):
         import tomllib
+
         pin = tomllib.loads(track.set_isospin_pin(UGENS, "0.3.0", NEW_SHA))["isospin"]
         self.assertEqual(pin, {"version": "0.3.0", "sha256": NEW_SHA})
 
     def test_no_isospin_entry_stops(self):
         with self.assertRaises(track.TrackError):
-            track.set_isospin_pin("[[sources]]\nname = \"x\"\n", "0.3.0", NEW_SHA)
+            track.set_isospin_pin('[[sources]]\nname = "x"\n', "0.3.0", NEW_SHA)
 
     def test_an_entry_without_sha256_stops(self):
         with self.assertRaises(track.TrackError):
@@ -107,6 +109,7 @@ class IsospinPin(unittest.TestCase):
     def test_the_repository_manifest_can_be_changed(self):
         text = (ROOT / "ugens.toml").read_text()
         import tomllib
+
         pin = tomllib.loads(track.set_isospin_pin(text, "9.9.9", NEW_SHA))["isospin"]
         self.assertEqual(pin, {"version": "9.9.9", "sha256": NEW_SHA})
 
@@ -122,7 +125,9 @@ class Sha256File(unittest.TestCase):
 
     def test_malformed_digest_stops(self):
         with self.assertRaises(track.TrackError):
-            track.sha256_from_file("abc  isospin-sc-static-0.3.0.tar.gz\n", "isospin-sc-static-0.3.0.tar.gz")
+            track.sha256_from_file(
+                "abc  isospin-sc-static-0.3.0.tar.gz\n", "isospin-sc-static-0.3.0.tar.gz"
+            )
 
 
 SUPERSONIC_BUMP = track.Bump("SuperSonic", "v0.92.0", "SuperSonic text.")
@@ -145,26 +150,33 @@ class Proposal(unittest.TestCase):
     def test_names_of_a_combined_bump(self):
         out = track.proposal([SUPERSONIC_BUMP, ISOSPIN_BUMP], "0.92.0-flux.1")
         self.assertEqual(out["branch"], "track/supersonic-v0.92.0+isospin-v0.3.0")
-        self.assertEqual(out["pr-title"],
-                         "Bump SuperSonic to v0.92.0 and isospin to v0.3.0 (engine 0.92.0-flux.1)")
-        self.assertEqual(out["issue-title"],
-                         "SuperSonic v0.92.0 and isospin v0.3.0 do not build or pass the tests")
+        self.assertEqual(
+            out["pr-title"],
+            "Bump SuperSonic to v0.92.0 and isospin to v0.3.0 (engine 0.92.0-flux.1)",
+        )
+        self.assertEqual(
+            out["issue-title"],
+            "SuperSonic v0.92.0 and isospin v0.3.0 do not build or pass the tests",
+        )
 
     def test_the_combined_branch_is_a_valid_ref_name(self):
         import subprocess
+
         branch = track.proposal([SUPERSONIC_BUMP, ISOSPIN_BUMP], "0.92.0-flux.1")["branch"]
-        check = subprocess.run(["git", "check-ref-format", "--branch", branch],
-                               capture_output=True, check=False)
+        check = subprocess.run(
+            ["git", "check-ref-format", "--branch", branch], capture_output=True, check=False
+        )
         self.assertEqual(check.returncode, 0)
 
     def test_the_body_has_each_bump_and_the_engine_version(self):
         body = track.proposal_body([SUPERSONIC_BUMP, ISOSPIN_BUMP], "0.92.0-flux.1")
-        self.assertEqual(body, "SuperSonic text.\n\nisospin text.\n\n"
-                               "The engine version becomes `0.92.0-flux.1`.\n")
+        self.assertEqual(
+            body,
+            "SuperSonic text.\n\nisospin text.\n\nThe engine version becomes `0.92.0-flux.1`.\n",
+        )
 
 
 class Outputs(unittest.TestCase):
-
     def test_github_output_lines(self):
         lines = track.output_lines({"found": "true", "tag": "v0.92.0"})
         self.assertEqual(lines, "found=true\ntag=v0.92.0\n")
