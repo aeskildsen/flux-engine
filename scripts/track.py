@@ -183,7 +183,8 @@ def output_lines(values: dict[str, str]) -> str:
 
 
 def git(*args: str, cwd: Path = ROOT) -> str:
-    result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                            check=False)
     if result.returncode != 0:
         raise TrackError(f"git {' '.join(args)}: {result.stderr.strip()}")
     return result.stdout
@@ -222,7 +223,7 @@ def bump_supersonic(tag: str | None) -> Bump | None:
     git("submodule", "update", "--quiet", "--init", "--recursive", "--depth", "1", cwd=SUPERSONIC)
 
     check = subprocess.run(["git", "-C", str(SUPERSONIC), "apply", "--check", str(HOOK_PATCH)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, check=False)
     hook = ("The hook patch (`patches/supersonic-extra-plugins.patch`) applies."
             if check.returncode == 0 else
             "**The hook patch (`patches/supersonic-extra-plugins.patch`) does not apply:**\n\n"

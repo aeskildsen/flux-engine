@@ -119,9 +119,11 @@ def pack(src: Path, tarball: Path, top: str) -> None:
         add(top, None)
         for p in sorted(src.rglob("*")):
             add(f"{top}/{p.relative_to(src).as_posix()}", None if p.is_dir() else p)
-    with open(tarball, "wb") as f:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz:
-            gz.write(buf.getvalue())
+    with (
+        open(tarball, "wb") as f,
+        gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz,
+    ):
+        gz.write(buf.getvalue())
 
 
 def main() -> None:

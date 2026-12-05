@@ -12,9 +12,7 @@ Exit status 0 when all checks pass.
 """
 import sys
 
-import numpy as np
-
-from analyse_wav import load_any, first_nonzero, spectral_peak
+from analyse_wav import first_nonzero, load_any, spectral_peak
 
 FRAMES = 48000
 MAX_DIFF = 1e-6

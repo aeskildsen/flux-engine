@@ -154,7 +154,7 @@ class Proposal(unittest.TestCase):
         import subprocess
         branch = track.proposal([SUPERSONIC_BUMP, ISOSPIN_BUMP], "0.92.0-flux.1")["branch"]
         check = subprocess.run(["git", "check-ref-format", "--branch", branch],
-                               capture_output=True)
+                               capture_output=True, check=False)
         self.assertEqual(check.returncode, 0)
 
     def test_the_body_has_each_bump_and_the_engine_version(self):

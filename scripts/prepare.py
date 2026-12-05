@@ -124,7 +124,7 @@ def load_manifest(path: Path) -> dict:
 
 def check_sources_entry(where: str, entry: dict) -> None:
     name = entry.get("name", "?")
-    for key, kind in SOURCES_REQUIRED.items():
+    for key in SOURCES_REQUIRED:
         if key not in entry:
             raise PrepareError(f"{where}: sources.{key} is missing (entry {name})")
     known = SOURCES_REQUIRED | SOURCES_OPTIONAL
@@ -280,11 +280,11 @@ def apply_patches(target: Path, patches: list[Path]) -> None:
                            "(run git submodule update --init --recursive)")
     for patch in patches:
         check = subprocess.run(["git", "-C", str(target), "apply", "--reverse",
-                                "--check", str(patch)], capture_output=True)
+                                "--check", str(patch)], capture_output=True, check=False)
         if check.returncode == 0:
             print(f"prepare: already applied: {patch.name}")
             continue
-        applied = subprocess.run(["git", "-C", str(target), "apply", str(patch)])
+        applied = subprocess.run(["git", "-C", str(target), "apply", str(patch)], check=False)
         if applied.returncode != 0:
             raise PrepareError(f"{patch.name} does not apply to {target}")
         print(f"prepare: applied: {patch.name}")
@@ -332,7 +332,7 @@ def prepare_isospin(pin: dict, out: Path, downloads: Path, env: dict[str, str]) 
         # build-sc-static.py writes only the files that changed, so that only
         # the changed UGens are compiled again. It also removes the .sha256
         # stamp, so the next release build unpacks the release again.
-        run = subprocess.run([sys.executable, "-I", str(script), "--out", str(out)])
+        run = subprocess.run([sys.executable, "-I", str(script), "--out", str(out)], check=False)
         if run.returncode != 0:
             raise PrepareError(f"{script} failed (exit {run.returncode})")
         return f"WARNING: development build, isospin UGens from {work}"

@@ -8,7 +8,14 @@ server does not answer /done /d_recv, or answers /fail.
 
 Usage: native-headless-test.py <SuperSonic> <wb.scsyndef> <out.wav>
 """
-import os, secrets, socket, struct, subprocess, tempfile, time, sys
+import os
+import secrets
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
 
 
 def pad(b): return b + b"\0" * (4 - len(b) % 4)
@@ -69,11 +76,12 @@ def send(m):
                 packet, received = received[4:4 + n], received[4 + n:]
                 replies.append(packet)
                 print("reply:", packet[:60])
-    except socket.timeout: pass
+    except TimeoutError: pass
 
 
 send(msg("/clockwork/auth", secret))
-send(msg("/d_recv", open(sd, "rb").read()))
+with open(sd, "rb") as f:
+    send(msg("/d_recv", f.read()))
 send(msg("/clockwork/record/start", out))
 send(msg("/s_new", "wb", 1000, 0, 0, "freq", 220.0, "gain", 0.8))
 time.sleep(2)

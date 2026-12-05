@@ -19,17 +19,10 @@ Both files must be finite, loud enough, and have equal channels (pan 0).
 Usage: compare-superpos-live.py <sp_live_open.wav> <sp_live_frozen.wav>
 Exit status 0 when all checks pass.
 """
-import pathlib
 import sys
 
 import numpy as np
-
-# read_wav() of compare-superpos.py. That script runs its checks when it is
-# loaded, so only the part before the checks is run here.
-_source = pathlib.Path(__file__).with_name("compare-superpos.py").read_text().split("\nfailures = []")[0]
-_namespace = {}
-exec(_source, _namespace)
-read_wav = _namespace["read_wav"]
+from wavfile import read_wav
 
 RATE = 48000
 MIN_PEAK = 0.1
