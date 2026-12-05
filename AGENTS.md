@@ -21,6 +21,7 @@ Guidance for coding agents in this repository. `DEVELOPING.md` is the reference 
 
 ## Releases
 
+- A pull request that changes the engine or its package adds a line under `## [Unreleased]` in `CHANGELOG.md`. A pull request that changes the version in `engine-version.env` moves these lines to the section of the new version (see "Release" in `DEVELOPING.md`).
 - Do not make a release package on your machine. A release comes from `.github/workflows/release.yml`. A push to `main` that changes the version in `engine-version.env` makes the release and its tag `v<version>`. A push of the tag `v<version>` also makes it.
 - A merge or push to `main` that changes `engine-version.env` releases. So does a tag push. Both are outward-facing. Do them only when the user tells you to.
 - A green Track pull request does not test Flux. Before Flux bumps to a new engine, run Flux's `pnpm test:container`.

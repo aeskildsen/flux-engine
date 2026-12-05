@@ -38,6 +38,7 @@ Serve `dist/` from the same origin as your page. The engine works with and witho
 ## Documentation
 
 - [`docs/add-a-ugen.md`](docs/add-a-ugen.md): how a UGen gets into the engine and into Flux, with a checklist for the next one
+- [`CHANGELOG.md`](CHANGELOG.md): the changes in each release
 - [`DEVELOPING.md`](DEVELOPING.md): the toolchain, the `just` recipes, the build, the tests, the release, and the workflow that tracks SuperSonic and isospin releases
 
 ## Licence
