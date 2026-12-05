@@ -7,9 +7,10 @@
 #   scripts/in-image.sh scripts/ci.sh --release v0.91.0-flux.3
 #
 # With --release <tag> the script also checks that the tag is
-# v<FLUX_ENGINE_VERSION> of engine-version.env and stops before it builds a
-# development package: the isospin UGens must come from the release that
-# ugens.toml names, and the working tree must have no changes.
+# v<FLUX_ENGINE_VERSION> of engine-version.env and that CHANGELOG.md has a
+# section for that version, and stops before it builds a development
+# package: the isospin UGens must come from the release that ugens.toml
+# names, and the working tree must have no changes.
 #
 # Use a clean checkout (git clone --recurse-submodules). The script does not
 # clean build/.
@@ -40,6 +41,8 @@ if [ -n "$tag" ]; then
 		|| { echo "ci: the tag $tag is not v$version (engine-version.env)" >&2; exit 1; }
 	[ -z "${ISOSPIN_DIR-}" ] && [ ! -e local.env ] \
 		|| { echo "ci: ISOSPIN_DIR or local.env is set; a release takes isospin from ugens.toml" >&2; exit 1; }
+	grep -qF "## [$version] - " CHANGELOG.md \
+		|| { echo "ci: CHANGELOG.md has no section for $version" >&2; exit 1; }
 fi
 
 step "Unit tests of prepare.py"

@@ -14,7 +14,9 @@ working tree:
 Then engine-version.env gets one new version for all the changes:
 <X.Y.Z>-flux.1 when SuperSonic is at a new version X.Y.Z, else the flux.<n>
 part goes up by one. Thus a SuperSonic and an isospin release on the same
-day give one bump, with one branch and one pull request.
+day give one bump, with one branch and one pull request. CHANGELOG.md gets a
+section for the new version, with the lines of [Unreleased] and one line for
+each bump; the merge of the pull request releases that version.
 
 With no target, the script looks at all targets.
 
@@ -32,6 +34,7 @@ Usage: scripts/track.py [supersonic] [isospin] --body <file> [--tag <tag>]
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -45,9 +48,11 @@ ROOT = Path(__file__).resolve().parent.parent
 SUPERSONIC = ROOT / "supersonic"
 HOOK_PATCH = ROOT / "patches" / "supersonic-extra-plugins.patch"
 ENGINE_VERSION_FILE = ROOT / "engine-version.env"
+CHANGELOG_FILE = ROOT / "CHANGELOG.md"
 UGENS_FILE = ROOT / "ugens.toml"
 
 SUPERSONIC_REPO = "https://github.com/samaaron/supersonic"
+ENGINE_REPO = "https://github.com/aeskildsen/flux-engine"
 ISOSPIN_API = "https://api.github.com/repos/aeskildsen/isospin/releases/latest"
 ISOSPIN_FILE = "isospin-sc-static-{version}.tar.gz"
 ISOSPIN_SHA256_URL = (
@@ -156,11 +161,13 @@ def sha256_from_file(text: str, name: str) -> str:
 
 
 class Bump(NamedTuple):
-    """One target at a new release, with the text for the proposal."""
+    """One target at a new release, with the text for the proposal and the
+    line for the changelog."""
 
     name: str
     tag: str
     body: str
+    change: str
 
 
 def proposal(bumps: list[Bump], engine: str) -> dict[str, str]:
@@ -183,6 +190,45 @@ def proposal_body(bumps: list[Bump], engine: str) -> str:
     parts = [b.body.strip() for b in bumps]
     parts.append(f"The engine version becomes `{engine}`.")
     return "\n\n".join(parts) + "\n"
+
+
+# The subsections of a changelog section, in the order of Keep a Changelog.
+CHANGELOG_KINDS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+
+
+def release_changelog(text: str, engine: str, previous: str, date: str, lines: list[str]) -> str:
+    """CHANGELOG.md with a section for the engine version: the lines of
+    [Unreleased], and the given lines first under "Changed". [Unreleased]
+    stays, empty. The link of [Unreleased] compares the new version, and the
+    new version gets a link that compares it with the previous version."""
+    if re.search(rf"^## \[{re.escape(engine)}\]", text, re.MULTILINE):
+        raise TrackError(f"CHANGELOG.md has a section for {engine}")
+    match = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[|^\[|\Z)", text, re.MULTILINE | re.DOTALL)
+    if not match:
+        raise TrackError("CHANGELOG.md has no ## [Unreleased] section")
+
+    # The subsections of [Unreleased], as {kind: its list lines}.
+    kinds: dict[str, str] = {}
+    head, *parts = re.split(r"^### ", match.group(1), flags=re.MULTILINE)
+    if head.strip():
+        raise TrackError("CHANGELOG.md has text in [Unreleased] that is not under a ### heading")
+    for part in parts:
+        kind, _, body = part.partition("\n")
+        kinds[kind.strip()] = body.strip()
+    changed = "\n".join(f"- {line}" for line in lines)
+    kinds["Changed"] = f"{changed}\n{kinds['Changed']}" if kinds.get("Changed") else changed
+    order = CHANGELOG_KINDS + [k for k in kinds if k not in CHANGELOG_KINDS]
+    section = "".join(f"### {k}\n\n{kinds[k]}\n\n" for k in order if kinds.get(k))
+    text = text[: match.start(1)] + f"\n## [{engine}] - {date}\n\n{section}" + text[match.end(1) :]
+
+    link = re.search(r"^\[Unreleased\]: .*$", text, re.MULTILINE)
+    if not link:
+        raise TrackError("CHANGELOG.md has no link for [Unreleased]")
+    links = (
+        f"[Unreleased]: {ENGINE_REPO}/compare/v{engine}...HEAD\n"
+        f"[{engine}]: {ENGINE_REPO}/compare/v{previous}...v{engine}"
+    )
+    return text[: link.start()] + links + text[link.end() :]
 
 
 def output_lines(values: dict[str, str]) -> str:
@@ -259,7 +305,7 @@ def bump_supersonic(tag: str | None) -> Bump | None:
         f"SuperSonic {old} → {tag} ({SUPERSONIC_REPO}/compare/{old}...{tag}).\n\n"
         f"{hook}\n\n{toolchain_text}"
     )
-    return Bump("SuperSonic", tag, body)
+    return Bump("SuperSonic", tag, body, f"SuperSonic {old} → {tag}.")
 
 
 def bump_isospin() -> Bump | None:
@@ -286,16 +332,23 @@ def bump_isospin() -> Bump | None:
         f"the `[isospin]` entry of `ugens.toml` gets the version and the SHA-256 "
         f"`{sha256}` of `{name}`."
     )
-    return Bump("isospin", tag, body)
+    return Bump("isospin", tag, body, f"isospin v{current} → {tag}.")
 
 
-def bump_engine_version() -> str:
+def bump_engine_version(bumps: list[Bump]) -> str:
     """Write the next engine version to engine-version.env, from the
-    SuperSonic version in the working tree after the bumps."""
+    SuperSonic version in the working tree after the bumps, and its section
+    to CHANGELOG.md."""
     supersonic = json.loads((SUPERSONIC / "package.json").read_text())["version"]
     text = ENGINE_VERSION_FILE.read_text()
-    engine = next_engine_version(engine_version(text), supersonic)
+    previous = engine_version(text)
+    engine = next_engine_version(previous, supersonic)
+    date = datetime.datetime.now(datetime.UTC).date().isoformat()
+    changelog = release_changelog(
+        CHANGELOG_FILE.read_text(), engine, previous, date, [b.change for b in bumps]
+    )
     ENGINE_VERSION_FILE.write_text(set_engine_version(text, engine))
+    CHANGELOG_FILE.write_text(changelog)
     return engine
 
 
@@ -335,7 +388,7 @@ def main() -> None:
             args.body.write_text("")
             sys.stdout.write(output_lines({"found": "false"}))
             return
-        engine = bump_engine_version()
+        engine = bump_engine_version(bumps)
         args.body.write_text(proposal_body(bumps, engine))
         sys.stdout.write(
             output_lines({"found": "true", "version": engine, **proposal(bumps, engine)})

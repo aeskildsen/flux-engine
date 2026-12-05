@@ -25,9 +25,9 @@ The `just` recipes are the same in all repositories of the Flux stack. Run `just
 |---|---|
 | `just check` | The fast check: the native build and the native reference tests in the image |
 | `just test` | The CI test job: `scripts/ci.sh` in the image |
-| `just lint` | actionlint |
+| `just lint` | actionlint, then ruff (`ruff check` and `ruff format --check`, settings in `ruff.toml`) in the image. `just lint correct` fixes and formats first |
 | `just build` | The native and the web build in the image |
-| `just release <version>` | Makes the tag `v<version>` by hand (see [Release](#release)) |
+| `just release <version>` | Makes the tag `v<version>` by hand, after it checks that `CHANGELOG.md` has a section for the version (see [Release](#release)) |
 
 ## Layout
 
@@ -128,12 +128,13 @@ FLUX_ENGINE_DIR=<flux-engine>/build/package/latest pnpm dev
 **A merge to `main` that changes the version in `engine-version.env` releases.** When the tag `v<version>` does not exist, the workflow makes the release and the tag on the merged commit. When the tag exists, the run only builds and tests. A merge of a Track pull request releases in this way. To release a change of your own:
 
 1. In the pull request of the change, or in a pull request after it, increase the version in `engine-version.env`. The version is `<SuperSonic version>-flux.<n>`: increase `<n>` by one.
-2. Merge the pull request. The workflow builds, tests and releases.
-3. In Flux, change the `flux-engine` URL in `package.json` to the new release and run `pnpm install`, so that `pnpm-lock.yaml` gets the hash of the new tarball. Flux CI then plays each Flux SynthDef in the new engine.
+2. In the same pull request, move the lines of `## [Unreleased]` in `CHANGELOG.md` to a new section `## [<version>] - <date>`, and add its link at the end of the file. A release stops when `CHANGELOG.md` has no section for its version.
+3. Merge the pull request. The workflow builds, tests and releases.
+4. In Flux, change the `flux-engine` URL in `package.json` to the new release and run `pnpm install`, so that `pnpm-lock.yaml` gets the hash of the new tarball. Flux CI then plays each Flux SynthDef in the new engine.
 
 A push of the tag `v<version>` also releases, on that tag: `just release <version>` makes the tag after it checks the version, the working tree and the tags on `origin`. A run on a tag can use only the image caches of that tag and of `main`, and the cache keeps an entry only for 7 days after its last use. Thus run the workflow by hand on `main` first (Actions, Release, "Run workflow"; it builds and tests and makes no release), else the tag run builds the toolchain image from the start.
 
-The workflow stops when the tag is not `v` plus the version in `engine-version.env`, when `ISOSPIN_DIR` or `local.env` is set, or when the package is a development build. Run the same steps locally in a clean clone with:
+The workflow stops when the tag is not `v` plus the version in `engine-version.env`, when `CHANGELOG.md` has no section for the version, when `ISOSPIN_DIR` or `local.env` is set, or when the package is a development build. Run the same steps locally in a clean clone with:
 
 ```sh
 scripts/in-image.sh scripts/ci.sh                          # no tag checks
@@ -147,6 +148,7 @@ scripts/in-image.sh scripts/ci.sh --release v0.91.0-flux.3 # with the tag checks
 - SuperSonic (a tag `vX.Y.Z`; no pre-releases): the submodule goes to the new tag.
 - isospin: the `[isospin]` entry of `ugens.toml` gets the new version and SHA-256.
 - `engine-version.env` gets one new version: `<X.Y.Z>-flux.1` for a new SuperSonic version, else the `flux.<n>` goes up by one.
+- `CHANGELOG.md` gets a section for the new version, with the date of the run: the lines of `## [Unreleased]`, and one line for each bump first under "Changed" (for example `SuperSonic v0.102.0 → v0.103.1.`). The links at the end of the file change to match.
 
 The workflow then builds and tests the bump the same as a release. When all passes, it opens a pull request; when not, an issue with the end of the test log. The text says whether the hook patch applies to the new SuperSonic, and shows a change of SuperSonic's toolchain pins (its `Dockerfile`), which the `Containerfile` must follow. The workflow never merges. The merge of the pull request releases the new engine version.
 

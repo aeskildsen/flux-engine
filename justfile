@@ -25,6 +25,10 @@ release $VERSION:
         echo "Error: Working directory is not clean" >&2
         exit 1
     fi
+    if ! grep -qF "## [${VERSION}] - " CHANGELOG.md; then
+        echo "Error: CHANGELOG.md has no section for ${VERSION}" >&2
+        exit 1
+    fi
     if git show-ref --tags --verify --quiet "refs/tags/v${VERSION}"; then
         echo "Error: Tag v${VERSION} already exists" >&2
         exit 1

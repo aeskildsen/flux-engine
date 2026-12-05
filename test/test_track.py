@@ -130,8 +130,10 @@ class Sha256File(unittest.TestCase):
             )
 
 
-SUPERSONIC_BUMP = track.Bump("SuperSonic", "v0.92.0", "SuperSonic text.")
-ISOSPIN_BUMP = track.Bump("isospin", "v0.3.0", "isospin text.")
+SUPERSONIC_BUMP = track.Bump(
+    "SuperSonic", "v0.92.0", "SuperSonic text.", "SuperSonic v0.91.0 → v0.92.0."
+)
+ISOSPIN_BUMP = track.Bump("isospin", "v0.3.0", "isospin text.", "isospin v0.2.0 → v0.3.0.")
 
 
 class Proposal(unittest.TestCase):
@@ -184,6 +186,111 @@ class Outputs(unittest.TestCase):
     def test_github_output_refuses_a_new_line_in_a_value(self):
         with self.assertRaises(track.TrackError):
             track.output_lines({"title": "a\nb"})
+
+
+REPO = "https://github.com/aeskildsen/flux-engine"
+
+CHANGELOG = textwrap.dedent(f"""\
+    # Changelog
+
+    Text.
+
+    ## [Unreleased]
+
+    ## [0.91.0-flux.3] - 2026-10-26
+
+    ### Added
+
+    - The release workflow.
+
+    [Unreleased]: {REPO}/compare/v0.91.0-flux.3...HEAD
+    [0.91.0-flux.3]: {REPO}/compare/v0.91.0-flux.2...v0.91.0-flux.3
+    """)
+
+
+def release(text, lines=("SuperSonic v0.91.0 → v0.92.0.",)):
+    return track.release_changelog(text, "0.92.0-flux.1", "0.91.0-flux.3", "2026-12-05", lines)
+
+
+class Changelog(unittest.TestCase):
+    def test_a_bump_makes_a_section_with_its_lines(self):
+        out = release(CHANGELOG)
+        self.assertIn(
+            "## [Unreleased]\n\n"
+            "## [0.92.0-flux.1] - 2026-12-05\n\n"
+            "### Changed\n\n"
+            "- SuperSonic v0.91.0 → v0.92.0.\n\n"
+            "## [0.91.0-flux.3] - 2026-10-26\n",
+            out,
+        )
+
+    def test_each_bump_has_a_line(self):
+        out = release(CHANGELOG, ["SuperSonic v0.91.0 → v0.92.0.", "isospin v0.2.0 → v0.3.0."])
+        self.assertIn(
+            "### Changed\n\n- SuperSonic v0.91.0 → v0.92.0.\n- isospin v0.2.0 → v0.3.0.\n\n",
+            out,
+        )
+
+    def test_the_unreleased_lines_go_to_the_new_section(self):
+        text = CHANGELOG.replace(
+            "## [Unreleased]\n",
+            "## [Unreleased]\n\n### Added\n\n- A UGen.\n\n### Fixed\n\n- A bug.\n",
+        )
+        out = release(text)
+        self.assertIn(
+            "## [Unreleased]\n\n"
+            "## [0.92.0-flux.1] - 2026-12-05\n\n"
+            "### Added\n\n- A UGen.\n\n"
+            "### Changed\n\n- SuperSonic v0.91.0 → v0.92.0.\n\n"
+            "### Fixed\n\n- A bug.\n\n"
+            "## [0.91.0-flux.3]",
+            out,
+        )
+
+    def test_the_bump_lines_come_first_in_an_unreleased_changed_section(self):
+        text = CHANGELOG.replace(
+            "## [Unreleased]\n", "## [Unreleased]\n\n### Changed\n\n- A change.\n"
+        )
+        out = release(text)
+        self.assertIn(
+            "### Changed\n\n- SuperSonic v0.91.0 → v0.92.0.\n- A change.\n\n## [0.91.0-flux.3]",
+            out,
+        )
+
+    def test_the_links_compare_the_new_version(self):
+        out = release(CHANGELOG)
+        self.assertIn(
+            f"[Unreleased]: {REPO}/compare/v0.92.0-flux.1...HEAD\n"
+            f"[0.92.0-flux.1]: {REPO}/compare/v0.91.0-flux.3...v0.92.0-flux.1\n"
+            f"[0.91.0-flux.3]: {REPO}/compare/v0.91.0-flux.2...v0.91.0-flux.3\n",
+            out,
+        )
+
+    def test_no_unreleased_section_stops(self):
+        with self.assertRaises(track.TrackError):
+            release(CHANGELOG.replace("## [Unreleased]\n", ""))
+
+    def test_unreleased_text_without_a_heading_stops(self):
+        with self.assertRaises(track.TrackError):
+            release(CHANGELOG.replace("## [Unreleased]\n", "## [Unreleased]\n\n- A change.\n"))
+
+    def test_no_unreleased_link_stops(self):
+        with self.assertRaises(track.TrackError):
+            release(CHANGELOG.replace("[Unreleased]: ", "[Other]: "))
+
+    def test_a_section_for_the_version_stops(self):
+        with self.assertRaises(track.TrackError):
+            track.release_changelog(
+                CHANGELOG, "0.91.0-flux.3", "0.91.0-flux.2", "2026-12-05", ["x"]
+            )
+
+    def test_the_repository_changelog_can_be_changed(self):
+        text = (ROOT / "CHANGELOG.md").read_text()
+        current = track.engine_version((ROOT / "engine-version.env").read_text())
+        self.assertIn(f"## [{current}] - ", text)
+        out = track.release_changelog(text, "9.9.9-flux.1", current, "2026-12-05", ["x."])
+        self.assertIn("## [9.9.9-flux.1] - 2026-12-05\n", out)
+        self.assertIn(f"[9.9.9-flux.1]: {REPO}/compare/v{current}...v9.9.9-flux.1\n", out)
 
 
 if __name__ == "__main__":
