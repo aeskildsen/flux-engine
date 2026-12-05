@@ -26,6 +26,7 @@ Run scripts/build-web.sh first. Needs Python 3.11 or later and git.
 
 Usage: scripts/package.py
 """
+
 import gzip
 import hashlib
 import importlib.util
@@ -74,8 +75,9 @@ Made by flux-engine scripts/package.py. BUILDINFO gives the source commits.
 
 
 def git(*args: str, cwd: Path = ROOT) -> str:
-    return subprocess.run(["git", "-C", str(cwd), *args], check=True,
-                          capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -101,6 +103,7 @@ def pack(src: Path, tarball: Path, top: str) -> None:
     input gives the same bytes."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
+
         def add(name: str, path: Path | None) -> None:
             info = tarfile.TarInfo(name)
             info.mtime = 0
@@ -119,9 +122,11 @@ def pack(src: Path, tarball: Path, top: str) -> None:
         add(top, None)
         for p in sorted(src.rglob("*")):
             add(f"{top}/{p.relative_to(src).as_posix()}", None if p.is_dir() else p)
-    with open(tarball, "wb") as f:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz:
-            gz.write(buf.getvalue())
+    with (
+        open(tarball, "wb") as f,
+        gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz,
+    ):
+        gz.write(buf.getvalue())
 
 
 def main() -> None:
@@ -131,11 +136,15 @@ def main() -> None:
     # The hook input changes when a UGen is added, removed or changed.
     sources = [*(ISOSPIN / "src").glob("*.cpp"), *PLUGINS.glob("extra-plugins.*")]
     if any(p.stat().st_mtime > wasm.stat().st_mtime for p in sources):
-        sys.exit("package: the UGen sources are newer than the web build (run scripts/build-web.sh)")
+        sys.exit(
+            "package: the UGen sources are newer than the web build (run scripts/build-web.sh)"
+        )
     classes = sorted(CLASSES.glob("*.sc"))
     if not (ISOSPIN / "classes").is_dir():
-        sys.exit(f"package: no {ISOSPIN / 'classes'} "
-                 "(the isospin release or working copy has no classes/ folder)")
+        sys.exit(
+            f"package: no {ISOSPIN / 'classes'} "
+            "(the isospin release or working copy has no classes/ folder)"
+        )
     if not classes:
         sys.exit(f"package: no class files in {CLASSES} (run scripts/prepare.py)")
     third_party = load_prepare().load_manifest(ROOT / "ugens.toml").get("sources", [])
@@ -143,8 +152,10 @@ def main() -> None:
     version = read_env(ROOT / "engine-version.env")["FLUX_ENGINE_VERSION"]
     supersonic = json.loads((ROOT / "supersonic" / "package.json").read_text())["version"]
     if not version.startswith(f"{supersonic}-flux."):
-        sys.exit(f"package: engine-version.env has {version}, "
-                 f"but SuperSonic is {supersonic} (expected {supersonic}-flux.<n>)")
+        sys.exit(
+            f"package: engine-version.env has {version}, "
+            f"but SuperSonic is {supersonic} (expected {supersonic}-flux.<n>)"
+        )
 
     isospin = read_env(ISOSPIN / "BUILDINFO")
     commit = git("rev-parse", "HEAD")
@@ -173,22 +184,32 @@ def main() -> None:
         f"commit={commit}\n"
         f"supersonic={supersonic} {git('rev-parse', 'HEAD', cwd=ROOT / 'supersonic')}\n"
         f"isospin={isospin.get('version')} {isospin.get('kind')} {isospin.get('commit')}\n"
-        + "".join(f"sources={e['name']} {e['root']} {git('rev-parse', 'HEAD', cwd=ROOT / e['root'])}\n"
-                  for e in third_party))
+        + "".join(
+            f"sources={e['name']} {e['root']} {git('rev-parse', 'HEAD', cwd=ROOT / e['root'])}\n"
+            for e in third_party
+        )
+    )
     shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE")
     ugens = "\n".join(f"- `{p.stem}`" for p in classes)
     third_party_notice = "".join(
         f"- `{e['name']}` (from the `{e['root']}` submodule at "
         f"{git('rev-parse', '--short', 'HEAD', cwd=ROOT / e['root'])}): {e.get('notice', 'see its source')}\n"
-        for e in third_party)
-    (folder / "NOTICE.md").write_text(NOTICE.format(
-        version=version, ugens=ugens, isospin=isospin.get("version"), commit=commit,
-        third_party=third_party_notice))
+        for e in third_party
+    )
+    (folder / "NOTICE.md").write_text(
+        NOTICE.format(
+            version=version,
+            ugens=ugens,
+            isospin=isospin.get("version"),
+            commit=commit,
+            third_party=third_party_notice,
+        )
+    )
     manifest = {
         "name": "flux-engine",
         "version": version,
         "description": "SuperSonic (scsynth in the browser) with the flux-engine UGens: "
-                       "the web engine in dist/, the SuperCollider class files in classes/",
+        "the web engine in dist/, the SuperCollider class files in classes/",
         "license": "AGPL-3.0-or-later",
         "repository": "github:aeskildsen/flux-engine",
         "types": "supersonic.d.ts",

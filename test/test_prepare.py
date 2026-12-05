@@ -4,6 +4,7 @@ network and no Faust.
 
 Run: python3 -m unittest discover -s test -p 'test_*.py'
 """
+
 import hashlib
 import importlib.util
 import io
@@ -18,7 +19,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location(
-    "prepare", Path(__file__).resolve().parent.parent / "scripts" / "prepare.py")
+    "prepare", Path(__file__).resolve().parent.parent / "scripts" / "prepare.py"
+)
 prepare = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(prepare)
 
@@ -80,13 +82,20 @@ class RenderPlugins(unittest.TestCase):
         cmake, header = prepare.render_plugins({})
         self.assertNotIn("include(", cmake)
         self.assertIn("SCSYNTH_EXTRA_PLUGINS_HEADER", cmake)
-        self.assertIn("static inline void SC_ExtraPlugins_Load(InterfaceTable* table) {\n}\n",
-                      header)
+        self.assertIn(
+            "static inline void SC_ExtraPlugins_Load(InterfaceTable* table) {\n}\n", header
+        )
 
 
-PLAITS = {"name": "MiPlaits", "root": "mi-UGens", "load": "MiPlaits_Load",
-          "sources": ["projects/MiPlaits/*.cpp"], "include_dirs": ["eurorack"],
-          "defines": ["TEST"], "files": ["eurorack/a.cc", "projects/MiPlaits/MiPlaits.cpp"]}
+PLAITS = {
+    "name": "MiPlaits",
+    "root": "mi-UGens",
+    "load": "MiPlaits_Load",
+    "sources": ["projects/MiPlaits/*.cpp"],
+    "include_dirs": ["eurorack"],
+    "defines": ["TEST"],
+    "files": ["eurorack/a.cc", "projects/MiPlaits/MiPlaits.cpp"],
+}
 
 PLAITS_CMAKE = textwrap.dedent("""\
 
@@ -105,10 +114,16 @@ class RenderSources(unittest.TestCase):
     def test_sources_entry(self):
         cmake, header = prepare.render_plugins({"isospin": PIN, "sources": [PLAITS]})
         self.assertIn(PLAITS_CMAKE, cmake)
-        self.assertTrue(cmake.endswith(
-            '\nset(SCSYNTH_EXTRA_PLUGINS_HEADER "${CMAKE_CURRENT_LIST_DIR}/extra-plugins.h")\n'))
-        self.assertIn("\nstruct InterfaceTable;\n\n// MiPlaits (from mi-UGens).\n"
-                      "void MiPlaits_Load(InterfaceTable* table);\n", header)
+        self.assertTrue(
+            cmake.endswith(
+                '\nset(SCSYNTH_EXTRA_PLUGINS_HEADER "${CMAKE_CURRENT_LIST_DIR}/extra-plugins.h")\n'
+            )
+        )
+        self.assertIn(
+            "\nstruct InterfaceTable;\n\n// MiPlaits (from mi-UGens).\n"
+            "void MiPlaits_Load(InterfaceTable* table);\n",
+            header,
+        )
         self.assertIn("    Isospin_Load(table);\n    MiPlaits_Load(table);\n}\n", header)
 
     def test_c_linkage(self):
@@ -116,17 +131,28 @@ class RenderSources(unittest.TestCase):
         self.assertIn('extern "C" void MiPlaits_Load(InterfaceTable* table);', header)
 
     def test_a_shared_file_is_built_once(self):
-        rings = {**PLAITS, "name": "MiRings", "load": "MiRings_Load",
-                 "files": ["eurorack/a.cc", "projects/MiRings/MiRings.cpp"]}
+        rings = {
+            **PLAITS,
+            "name": "MiRings",
+            "load": "MiRings_Load",
+            "files": ["eurorack/a.cc", "projects/MiRings/MiRings.cpp"],
+        }
         cmake, header = prepare.render_plugins({"sources": [PLAITS, rings]})
         self.assertEqual(cmake.count("mi-UGens/eurorack/a.cc"), 1)
         self.assertIn("projects/MiRings/MiRings.cpp", cmake)
         self.assertIn("MiRings_Load(table);", header)
 
     def test_a_shared_file_with_other_settings_stops(self):
-        rings = {**PLAITS, "name": "MiRings", "load": "MiRings_Load", "defines": [],
-                 "files": ["eurorack/a.cc"]}
-        with self.assertRaisesRegex(prepare.PrepareError, "eurorack/a.cc is in MiPlaits and in MiRings"):
+        rings = {
+            **PLAITS,
+            "name": "MiRings",
+            "load": "MiRings_Load",
+            "defines": [],
+            "files": ["eurorack/a.cc"],
+        }
+        with self.assertRaisesRegex(
+            prepare.PrepareError, "eurorack/a.cc is in MiPlaits and in MiRings"
+        ):
             prepare.render_plugins({"sources": [PLAITS, rings]})
 
 
@@ -140,8 +166,9 @@ class ResolveSources(unittest.TestCase):
             entry = {**PLAITS, "sources": ["p/x.cpp", "p/dsp/**/*.cc"]}
             del entry["files"]
             resolved = prepare.resolve_sources({"sources": [entry]}, Path(tmp))
-        self.assertEqual(resolved["sources"][0]["files"],
-                         ["p/dsp/b.cc", "p/dsp/engine/a.cc", "p/x.cpp"])
+        self.assertEqual(
+            resolved["sources"][0]["files"], ["p/dsp/b.cc", "p/dsp/engine/a.cc", "p/x.cpp"]
+        )
 
     def test_a_glob_without_match_stops(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -164,7 +191,9 @@ class Classes(unittest.TestCase):
             manifest = {"isospin": PIN, "sources": [{**PLAITS, "classes": ["sc/MiPlaits.sc"]}]}
             files = prepare.class_files(manifest, tmp, tmp / "isospin")
             prepare.sync_classes(files, dest)
-            self.assertEqual(sorted(p.name for p in dest.iterdir()), ["IsoWoodbar.sc", "MiPlaits.sc"])
+            self.assertEqual(
+                sorted(p.name for p in dest.iterdir()), ["IsoWoodbar.sc", "MiPlaits.sc"]
+            )
 
     def test_two_classes_with_one_name_stop(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -178,7 +207,9 @@ class Classes(unittest.TestCase):
     def test_a_missing_class_file_stops(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = {"sources": [{**PLAITS, "classes": ["sc/MiPlaits.sc"]}]}
-            with self.assertRaisesRegex(prepare.PrepareError, "no class file mi-UGens/sc/MiPlaits.sc"):
+            with self.assertRaisesRegex(
+                prepare.PrepareError, "no class file mi-UGens/sc/MiPlaits.sc"
+            ):
                 prepare.class_files(manifest, Path(tmp), Path(tmp) / "isospin")
 
 
@@ -251,8 +282,9 @@ class PrepareIsospin(unittest.TestCase):
         self.out = self.tmp / "build" / "isospin"
         self.downloads = self.tmp / "build" / "downloads"
         self.tarball = self.tmp / "release.tar.gz"
-        self.sha256 = make_tarball(self.tarball, {"BUILDINFO": "kind=release\n",
-                                                  "src/Woodbar.cpp": "// ugen\n"})
+        self.sha256 = make_tarball(
+            self.tarball, {"BUILDINFO": "kind=release\n", "src/Woodbar.cpp": "// ugen\n"}
+        )
         self.env = {"ISOSPIN_URL": self.tarball.as_uri()}
 
     def tearDown(self):
@@ -304,13 +336,15 @@ class PrepareIsospin(unittest.TestCase):
     def test_isospin_dir_runs_the_generator_of_the_working_copy(self):
         work = self.tmp / "isospin"
         (work / "scripts").mkdir(parents=True)
-        (work / "scripts" / "build-sc-static.py").write_text(textwrap.dedent("""\
+        (work / "scripts" / "build-sc-static.py").write_text(
+            textwrap.dedent("""\
             import sys
             from pathlib import Path
             out = Path(sys.argv[sys.argv.index("--out") + 1])
             out.mkdir(parents=True, exist_ok=True)
             (out / "BUILDINFO").write_text("kind=development\\n")
-            """))
+            """)
+        )
         message = self.run_prepare(PIN, {"ISOSPIN_DIR": str(work)})
         self.assertIn("development build", message)
         self.assertEqual((self.out / "BUILDINFO").read_text(), "kind=development\n")

@@ -14,7 +14,9 @@ working tree:
 Then engine-version.env gets one new version for all the changes:
 <X.Y.Z>-flux.1 when SuperSonic is at a new version X.Y.Z, else the flux.<n>
 part goes up by one. Thus a SuperSonic and an isospin release on the same
-day give one bump, with one branch and one pull request.
+day give one bump, with one branch and one pull request. CHANGELOG.md gets a
+section for the new version, with the lines of [Unreleased] and one line for
+each bump; the merge of the pull request releases that version.
 
 With no target, the script looks at all targets.
 
@@ -30,7 +32,9 @@ Needs Python 3.11 or later (standard library only), git and network access.
 
 Usage: scripts/track.py [supersonic] [isospin] --body <file> [--tag <tag>]
 """
+
 import argparse
+import datetime
 import json
 import os
 import re
@@ -44,13 +48,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SUPERSONIC = ROOT / "supersonic"
 HOOK_PATCH = ROOT / "patches" / "supersonic-extra-plugins.patch"
 ENGINE_VERSION_FILE = ROOT / "engine-version.env"
+CHANGELOG_FILE = ROOT / "CHANGELOG.md"
 UGENS_FILE = ROOT / "ugens.toml"
 
 SUPERSONIC_REPO = "https://github.com/samaaron/supersonic"
+ENGINE_REPO = "https://github.com/aeskildsen/flux-engine"
 ISOSPIN_API = "https://api.github.com/repos/aeskildsen/isospin/releases/latest"
 ISOSPIN_FILE = "isospin-sc-static-{version}.tar.gz"
-ISOSPIN_SHA256_URL = ("https://github.com/aeskildsen/isospin/releases/download/"
-                      "v{version}/isospin-sc-static-{version}.tar.gz.sha256")
+ISOSPIN_SHA256_URL = (
+    "https://github.com/aeskildsen/isospin/releases/download/"
+    "v{version}/isospin-sc-static-{version}.tar.gz.sha256"
+)
 
 # SuperSonic pins its web toolchain (Emscripten, Rust nightly,
 # wasm-bindgen-cli) in these files. The toolchain image (Containerfile) must
@@ -102,8 +110,13 @@ def engine_version(text: str) -> str:
 
 
 def set_engine_version(text: str, version: str) -> str:
-    return re.sub(r"^FLUX_ENGINE_VERSION=\S+$", f"FLUX_ENGINE_VERSION={version}",
-                  text, count=1, flags=re.MULTILINE)
+    return re.sub(
+        r"^FLUX_ENGINE_VERSION=\S+$",
+        f"FLUX_ENGINE_VERSION={version}",
+        text,
+        count=1,
+        flags=re.MULTILINE,
+    )
 
 
 def next_engine_version(current: str, supersonic: str) -> str:
@@ -125,13 +138,15 @@ def set_isospin_pin(text: str, version: str, sha256: str) -> str:
     if not match:
         raise TrackError("ugens.toml has no [isospin] entry")
     entry = match.group(1)
-    new, versions = re.subn(r'^version = ".*"$', f'version = "{version}"', entry,
-                            count=1, flags=re.MULTILINE)
-    new, digests = re.subn(r'^sha256 = ".*"$', f'sha256 = "{sha256}"', new,
-                           count=1, flags=re.MULTILINE)
+    new, versions = re.subn(
+        r'^version = ".*"$', f'version = "{version}"', entry, count=1, flags=re.MULTILINE
+    )
+    new, digests = re.subn(
+        r'^sha256 = ".*"$', f'sha256 = "{sha256}"', new, count=1, flags=re.MULTILINE
+    )
     if versions != 1 or digests != 1:
         raise TrackError("the [isospin] entry of ugens.toml has no version or sha256 line")
-    return text[:match.start(1)] + new + text[match.end(1):]
+    return text[: match.start(1)] + new + text[match.end(1) :]
 
 
 def sha256_from_file(text: str, name: str) -> str:
@@ -146,10 +161,13 @@ def sha256_from_file(text: str, name: str) -> str:
 
 
 class Bump(NamedTuple):
-    """One target at a new release, with the text for the proposal."""
+    """One target at a new release, with the text for the proposal and the
+    line for the changelog."""
+
     name: str
     tag: str
     body: str
+    change: str
 
 
 def proposal(bumps: list[Bump], engine: str) -> dict[str, str]:
@@ -174,6 +192,45 @@ def proposal_body(bumps: list[Bump], engine: str) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+# The subsections of a changelog section, in the order of Keep a Changelog.
+CHANGELOG_KINDS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+
+
+def release_changelog(text: str, engine: str, previous: str, date: str, lines: list[str]) -> str:
+    """CHANGELOG.md with a section for the engine version: the lines of
+    [Unreleased], and the given lines first under "Changed". [Unreleased]
+    stays, empty. The link of [Unreleased] compares the new version, and the
+    new version gets a link that compares it with the previous version."""
+    if re.search(rf"^## \[{re.escape(engine)}\]", text, re.MULTILINE):
+        raise TrackError(f"CHANGELOG.md has a section for {engine}")
+    match = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[|^\[|\Z)", text, re.MULTILINE | re.DOTALL)
+    if not match:
+        raise TrackError("CHANGELOG.md has no ## [Unreleased] section")
+
+    # The subsections of [Unreleased], as {kind: its list lines}.
+    kinds: dict[str, str] = {}
+    head, *parts = re.split(r"^### ", match.group(1), flags=re.MULTILINE)
+    if head.strip():
+        raise TrackError("CHANGELOG.md has text in [Unreleased] that is not under a ### heading")
+    for part in parts:
+        kind, _, body = part.partition("\n")
+        kinds[kind.strip()] = body.strip()
+    changed = "\n".join(f"- {line}" for line in lines)
+    kinds["Changed"] = f"{changed}\n{kinds['Changed']}" if kinds.get("Changed") else changed
+    order = CHANGELOG_KINDS + [k for k in kinds if k not in CHANGELOG_KINDS]
+    section = "".join(f"### {k}\n\n{kinds[k]}\n\n" for k in order if kinds.get(k))
+    text = text[: match.start(1)] + f"\n## [{engine}] - {date}\n\n{section}" + text[match.end(1) :]
+
+    link = re.search(r"^\[Unreleased\]: .*$", text, re.MULTILINE)
+    if not link:
+        raise TrackError("CHANGELOG.md has no link for [Unreleased]")
+    links = (
+        f"[Unreleased]: {ENGINE_REPO}/compare/v{engine}...HEAD\n"
+        f"[{engine}]: {ENGINE_REPO}/compare/v{previous}...v{engine}"
+    )
+    return text[: link.start()] + links + text[link.end() :]
+
+
 def output_lines(values: dict[str, str]) -> str:
     """The key=value lines for $GITHUB_OUTPUT."""
     for key, value in values.items():
@@ -183,7 +240,9 @@ def output_lines(values: dict[str, str]) -> str:
 
 
 def git(*args: str, cwd: Path = ROOT) -> str:
-    result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    result = subprocess.run(
+        ["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False
+    )
     if result.returncode != 0:
         raise TrackError(f"git {' '.join(args)}: {result.stderr.strip()}")
     return result.stdout
@@ -212,8 +271,9 @@ def bump_supersonic(tag: str | None) -> Bump | None:
     elif not RELEASE_TAG.match(tag) or tag[1:] == current:
         raise TrackError(f"--tag {tag} is not a release tag vX.Y.Z other than v{current}")
     if git("status", "--porcelain", cwd=SUPERSONIC):
-        raise TrackError("the SuperSonic submodule has changes (an applied patch?); "
-                         "use a clean checkout")
+        raise TrackError(
+            "the SuperSonic submodule has changes (an applied patch?); use a clean checkout"
+        )
 
     old = f"v{current}"
     log(f"SuperSonic {old} -> {tag}")
@@ -221,28 +281,38 @@ def bump_supersonic(tag: str | None) -> Bump | None:
     git("checkout", "--quiet", tag, cwd=SUPERSONIC)
     git("submodule", "update", "--quiet", "--init", "--recursive", "--depth", "1", cwd=SUPERSONIC)
 
-    check = subprocess.run(["git", "-C", str(SUPERSONIC), "apply", "--check", str(HOOK_PATCH)],
-                           capture_output=True, text=True)
-    hook = ("The hook patch (`patches/supersonic-extra-plugins.patch`) applies."
-            if check.returncode == 0 else
-            "**The hook patch (`patches/supersonic-extra-plugins.patch`) does not apply:**\n\n"
-            f"```\n{check.stderr.strip()}\n```")
+    check = subprocess.run(
+        ["git", "-C", str(SUPERSONIC), "apply", "--check", str(HOOK_PATCH)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    hook = (
+        "The hook patch (`patches/supersonic-extra-plugins.patch`) applies."
+        if check.returncode == 0
+        else "**The hook patch (`patches/supersonic-extra-plugins.patch`) does not apply:**\n\n"
+        f"```\n{check.stderr.strip()}\n```"
+    )
     toolchain = git("diff", old, tag, "--", *SUPERSONIC_TOOLCHAIN_FILES, cwd=SUPERSONIC).strip()
     toolchain_text = (
         "SuperSonic's toolchain pins did not change "
         f"({', '.join(f'`{f}`' for f in SUPERSONIC_TOOLCHAIN_FILES)})."
-        if not toolchain else
-        "**SuperSonic's toolchain pins changed.** Change the `Containerfile` to the same "
-        f"versions:\n\n```diff\n{toolchain}\n```")
-    body = (f"SuperSonic {old} → {tag} ({SUPERSONIC_REPO}/compare/{old}...{tag}).\n\n"
-            f"{hook}\n\n{toolchain_text}")
-    return Bump("SuperSonic", tag, body)
+        if not toolchain
+        else "**SuperSonic's toolchain pins changed.** Change the `Containerfile` to the same "
+        f"versions:\n\n```diff\n{toolchain}\n```"
+    )
+    body = (
+        f"SuperSonic {old} → {tag} ({SUPERSONIC_REPO}/compare/{old}...{tag}).\n\n"
+        f"{hook}\n\n{toolchain_text}"
+    )
+    return Bump("SuperSonic", tag, body, f"SuperSonic {old} → {tag}.")
 
 
 def bump_isospin() -> Bump | None:
     """Pin the newest isospin release in ugens.toml. None when ugens.toml has
     the newest release."""
     import tomllib
+
     current = tomllib.loads(UGENS_FILE.read_text())["isospin"]["version"]
     release = json.loads(fetch(ISOSPIN_API))
     tag = release["tag_name"]
@@ -257,19 +327,28 @@ def bump_isospin() -> Bump | None:
     name = ISOSPIN_FILE.format(version=version)
     sha256 = sha256_from_file(fetch(ISOSPIN_SHA256_URL.format(version=version)).decode(), name)
     UGENS_FILE.write_text(set_isospin_pin(UGENS_FILE.read_text(), version, sha256))
-    body = (f"isospin v{current} → {tag} (https://github.com/aeskildsen/isospin/releases/tag/{tag}): "
-            f"the `[isospin]` entry of `ugens.toml` gets the version and the SHA-256 "
-            f"`{sha256}` of `{name}`.")
-    return Bump("isospin", tag, body)
+    body = (
+        f"isospin v{current} → {tag} (https://github.com/aeskildsen/isospin/releases/tag/{tag}): "
+        f"the `[isospin]` entry of `ugens.toml` gets the version and the SHA-256 "
+        f"`{sha256}` of `{name}`."
+    )
+    return Bump("isospin", tag, body, f"isospin v{current} → {tag}.")
 
 
-def bump_engine_version() -> str:
+def bump_engine_version(bumps: list[Bump]) -> str:
     """Write the next engine version to engine-version.env, from the
-    SuperSonic version in the working tree after the bumps."""
+    SuperSonic version in the working tree after the bumps, and its section
+    to CHANGELOG.md."""
     supersonic = json.loads((SUPERSONIC / "package.json").read_text())["version"]
     text = ENGINE_VERSION_FILE.read_text()
-    engine = next_engine_version(engine_version(text), supersonic)
+    previous = engine_version(text)
+    engine = next_engine_version(previous, supersonic)
+    date = datetime.datetime.now(datetime.UTC).date().isoformat()
+    changelog = release_changelog(
+        CHANGELOG_FILE.read_text(), engine, previous, date, [b.change for b in bumps]
+    )
     ENGINE_VERSION_FILE.write_text(set_engine_version(text, engine))
+    CHANGELOG_FILE.write_text(changelog)
     return engine
 
 
@@ -278,10 +357,19 @@ TARGETS = ["supersonic", "isospin"]
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("targets", nargs="*", choices=TARGETS, metavar="target",
-                        help="supersonic or isospin (default: all)")
-    parser.add_argument("--body", type=Path, required=True,
-                        help="the file for the text of the pull request or issue")
+    parser.add_argument(
+        "targets",
+        nargs="*",
+        choices=TARGETS,
+        metavar="target",
+        help="supersonic or isospin (default: all)",
+    )
+    parser.add_argument(
+        "--body",
+        type=Path,
+        required=True,
+        help="the file for the text of the pull request or issue",
+    )
     parser.add_argument("--tag", help="a SuperSonic tag to take instead of the newest")
     args = parser.parse_args()
     targets = [t for t in TARGETS if t in args.targets] if args.targets else TARGETS
@@ -300,10 +388,11 @@ def main() -> None:
             args.body.write_text("")
             sys.stdout.write(output_lines({"found": "false"}))
             return
-        engine = bump_engine_version()
+        engine = bump_engine_version(bumps)
         args.body.write_text(proposal_body(bumps, engine))
-        sys.stdout.write(output_lines({"found": "true", "version": engine,
-                                       **proposal(bumps, engine)}))
+        sys.stdout.write(
+            output_lines({"found": "true", "version": engine, **proposal(bumps, engine)})
+        )
     except TrackError as error:
         sys.exit(f"track: {error}")
 

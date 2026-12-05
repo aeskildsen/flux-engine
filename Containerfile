@@ -8,8 +8,9 @@
 # the image for development builds from an isospin working copy
 # (ISOSPIN_DIR, see scripts/prepare.py).
 
-# SuperCollider 3.14.1 for the native reference test (test/native-woodbar.sh)
-# and Faust 2.85.9 for ISOSPIN_DIR builds, from nixpkgs at a pinned commit.
+# SuperCollider 3.14.1 for the native reference test (test/native-woodbar.sh),
+# Faust 2.85.9 for ISOSPIN_DIR builds and ruff 0.16.10 for just lint, from
+# nixpkgs at a pinned commit.
 # The Nix image builds them (from the binary cache) and gives the packages
 # with their dependencies (their closure) to the image below; the image needs
 # no Nix. The commit is the one that also gives the Faust version of the
@@ -21,10 +22,14 @@ RUN nix --extra-experimental-features 'nix-command flakes' build \
  && nix --extra-experimental-features 'nix-command flakes' build \
       --out-link /faust \
       github:NixOS/nixpkgs/7fd4004d0511991fff3a0524856a9be09e28c5f0#faust \
+ && nix --extra-experimental-features 'nix-command flakes' build \
+      --out-link /ruff \
+      github:NixOS/nixpkgs/7fd4004d0511991fff3a0524856a9be09e28c5f0#ruff \
  && mkdir -p /out/nix/store /out/opt \
- && cp -a $(nix-store --query --requisites /supercollider /faust) /out/nix/store/ \
+ && cp -a $(nix-store --query --requisites /supercollider /faust /ruff) /out/nix/store/ \
  && ln -s "$(readlink /supercollider)" /out/opt/supercollider \
- && ln -s "$(readlink /faust)" /out/opt/faust
+ && ln -s "$(readlink /faust)" /out/opt/faust \
+ && ln -s "$(readlink /ruff)" /out/opt/ruff
 
 # Ubuntu 24.04 (noble), amd64, pinned by digest.
 FROM docker.io/library/ubuntu:24.04@sha256:a2d43bffc46670d7108bb3c0468c67c5557c4c92e83e1e34cbff1322ad1b94dc
@@ -73,11 +78,11 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN npx --yes playwright@1.62.1 install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 
-# SuperCollider and Faust (see the first stage), and numpy for
+# SuperCollider, Faust and ruff (see the first stage), and numpy for
 # test/compare-renders.py. sclang uses QtWebEngine, which stops when it runs
 # as root with its sandbox; the image runs as root.
 COPY --from=nixpkgs /out/ /
-ENV PATH=/opt/supercollider/bin:/opt/faust/bin:$PATH QTWEBENGINE_DISABLE_SANDBOX=1
+ENV PATH=/opt/supercollider/bin:/opt/faust/bin:/opt/ruff/bin:$PATH QTWEBENGINE_DISABLE_SANDBOX=1
 RUN apt-get update && apt-get install -y --no-install-recommends python3-numpy \
  && rm -rf /var/lib/apt/lists/*
 
