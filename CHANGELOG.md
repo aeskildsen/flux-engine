@@ -4,8 +4,11 @@ All important changes to flux-engine are in this file. The format is from [Keep 
 
 ## [Unreleased]
 
+## [0.106.0-flux.1] - 2026-12-10
+
 ### Changed
 
+- SuperSonic v0.103.1 → v0.106.0.
 - `just lint` also runs ruff on the Python scripts and tests, in the toolchain image. The image has ruff 0.16.10.
 - The README is for users. Build, tests and release are in `DEVELOPING.md`.
 - The Track workflow writes the changelog lines of a bump to `CHANGELOG.md`, and a release stops when `CHANGELOG.md` has no section for its version.
@@ -105,7 +108,8 @@ All important changes to flux-engine are in this file. The format is from [Keep 
 
 - The first engine package: SuperSonic v0.91.0 with the isospin UGen `PhysWoodbar` (isospin v0.2.0), and the SuperCollider class files for sclang.
 
-[Unreleased]: https://github.com/aeskildsen/flux-engine/compare/v0.103.1-flux.1...HEAD
+[Unreleased]: https://github.com/aeskildsen/flux-engine/compare/v0.106.0-flux.1...HEAD
+[0.106.0-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.103.1-flux.1...v0.106.0-flux.1
 [0.103.1-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.102.0-flux.1...v0.103.1-flux.1
 [0.102.0-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.99.0-flux.2...v0.102.0-flux.1
 [0.99.0-flux.2]: https://github.com/aeskildsen/flux-engine/compare/v0.99.0-flux.1...v0.99.0-flux.2
