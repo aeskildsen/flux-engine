@@ -3,6 +3,9 @@
 # same as a release (.github/actions/build-and-test), and then:
 #  - opens a pull request with the bump when the build and the tests pass;
 #  - opens an issue with the end of the test log when they fail.
+# Both are assigned to the repository owner (the pull request also asks for
+# their review). Otherwise GitHub shows them in no list and sends no
+# notification, because the author is the workflow bot.
 # The workflow never merges. The merge of the pull request releases the new
 # engine version (.github/workflows/release.yml).
 #
@@ -104,6 +107,7 @@ jobs:
           BRANCH: ${{ steps.find.outputs.branch }}
           PR_TITLE: ${{ steps.find.outputs.pr-title }}
           VERSION: ${{ steps.find.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           git push origin "$BRANCH"
           {
@@ -113,12 +117,14 @@ jobs:
             echo
             echo "The merge releases \`v$VERSION\` (Release workflow on \`main\`)."
           } > "$RUNNER_TEMP/pr.md"
-          gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr.md"
+          gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body-file "$RUNNER_TEMP/pr.md" \
+            --assignee "$OWNER" --reviewer "$OWNER"
 
       - name: Open an issue
         if: steps.new.outputs.new == 'true' && steps.test.outcome == 'failure'
         env:
           ISSUE_TITLE: ${{ steps.find.outputs.issue-title }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           {
             cat "$RUNNER_TEMP/body.md"
@@ -131,7 +137,7 @@ jobs:
             echo
             echo "Close this issue to leave this release out; the workflow does not open it again."
           } > "$RUNNER_TEMP/issue.md"
-          gh issue create --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/issue.md"
+          gh issue create --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/issue.md" --assignee "$OWNER"
 
       # The run shows as failed when the bump does not build or pass the tests.
       - name: Fail when the tests failed
