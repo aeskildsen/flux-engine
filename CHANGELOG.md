@@ -4,6 +4,10 @@ All important changes to flux-engine are in this file. The format is from [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- The `supersonic` submodule is at v0.106.0 again. A change to the Track workflow had set it back to v0.103.1, which made the package step stop on the version check.
+
 ## [0.106.0-flux.1] - 2026-12-10
 
 ### Changed
