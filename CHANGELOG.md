@@ -4,6 +4,12 @@ All important changes to flux-engine are in this file. The format is from [Keep 
 
 ## [Unreleased]
 
+## [0.107.0-flux.1] - 2026-12-23
+
+### Changed
+
+- SuperSonic v0.106.3 → v0.107.0.
+
 ## [0.106.3-flux.1] - 2026-12-18
 
 ### Changed
@@ -124,7 +130,8 @@ All important changes to flux-engine are in this file. The format is from [Keep 
 
 - The first engine package: SuperSonic v0.91.0 with the isospin UGen `PhysWoodbar` (isospin v0.2.0), and the SuperCollider class files for sclang.
 
-[Unreleased]: https://github.com/aeskildsen/flux-engine/compare/v0.106.3-flux.1...HEAD
+[Unreleased]: https://github.com/aeskildsen/flux-engine/compare/v0.107.0-flux.1...HEAD
+[0.107.0-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.106.3-flux.1...v0.107.0-flux.1
 [0.106.3-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.106.2-flux.1...v0.106.3-flux.1
 [0.106.2-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.106.0-flux.1...v0.106.2-flux.1
 [0.106.0-flux.1]: https://github.com/aeskildsen/flux-engine/compare/v0.103.1-flux.1...v0.106.0-flux.1
